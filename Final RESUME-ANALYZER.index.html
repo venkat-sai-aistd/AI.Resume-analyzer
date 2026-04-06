@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Resume Analyzer Pro</title>
+
+  <!-- PDF Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #e2e8f0;
+
+      background: linear-gradient(-45deg, #0f172a, #1e293b, #020617, #0f172a);
+      background-size: 400% 400%;
+      animation: moveBG 12s ease infinite;
+    }
+
+    @keyframes moveBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .container {
+      width: 700px;
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(20px);
+      border-radius: 20px;
+      padding: 25px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    }
+
+    h1 {
+      text-align: center;
+      color: #38bdf8;
+    }
+
+    textarea {
+      width: 100%;
+      height: 140px;
+      border-radius: 10px;
+      padding: 10px;
+      background: #020617;
+      color: white;
+      border: none;
+    }
+
+    input {
+      margin-top: 10px;
+    }
+
+    button {
+      margin-top: 10px;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #38bdf8;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #result {
+      margin-top: 20px;
+      background: rgba(255,255,255,0.05);
+      padding: 15px;
+      border-radius: 15px;
+    }
+
+    .progress-container {
+      height: 10px;
+      background: #1e293b;
+      border-radius: 10px;
+      margin: 10px 0;
+    }
+
+    .progress-bar {
+      height: 10px;
+      width: 0%;
+      background: #22c55e;
+      border-radius: 10px;
+      transition: width 1s ease;
+    }
+
+    .score {
+      font-size: 22px;
+      font-weight: bold;
+      color: #22c55e;
+    }
+
+    /* ✨ Text Animation */
+    .fade-item {
+      opacity: 0;
+      transform: translateY(10px);
+      animation: fadeUp 0.5s ease forwards;
+    }
+
+    .fade-item:nth-child(1) { animation-delay: 0.2s; }
+    .fade-item:nth-child(2) { animation-delay: 0.4s; }
+    .fade-item:nth-child(3) { animation-delay: 0.6s; }
+    .fade-item:nth-child(4) { animation-delay: 0.8s; }
+    .fade-item:nth-child(5) { animation-delay: 1s; }
+
+    @keyframes fadeUp {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>AI Resume Analyzer</h1>
+
+<textarea id="resume" placeholder="Paste resume OR upload PDF"></textarea>
+
+<input type="file" id="pdfFile" accept="application/pdf">
+
+<button onclick="analyze()">Analyze Resume</button>
+
+<div id="result"></div>
+
+</div>
+
+<script>
+
+// PDF Upload
+document.getElementById('pdfFile').addEventListener('change', function(e) {
+  let file = e.target.files[0];
+  if (!file) return;
+
+  let reader = new FileReader();
+
+  reader.onload = function() {
+    let typedarray = new Uint8Array(this.result);
+
+    pdfjsLib.getDocument(typedarray).promise.then(pdf => {
+      let text = "";
+      let promises = [];
+
+      for(let i=1; i<=pdf.numPages; i++){
+        promises.push(
+          pdf.getPage(i).then(page =>
+            page.getTextContent().then(content => {
+              content.items.forEach(item => {
+                text += item.str + " ";
+              });
+            })
+          )
+        );
+      }
+
+      Promise.all(promises).then(() => {
+        document.getElementById("resume").value = text;
+        analyze();
+      });
+    });
+  };
+
+  reader.readAsArrayBuffer(file);
+});
+
+// Analyze
+function analyze() {
+
+  let text = document.getElementById("resume").value.toLowerCase();
+
+  if(text.length < 50){
+    alert("Please enter valid resume!");
+    return;
+  }
+
+  let skills = [
+    "html","css","javascript","react","node",
+    "python","java","c","c++",
+    "machine learning","ai","data science",
+    "flutter","android","sql","mongodb",
+    "git","github","docker"
+  ];
+
+  let found = skills.filter(skill => text.includes(skill));
+  let missing = skills.filter(skill => !text.includes(skill));
+
+  let sections = ["education", "skills", "projects", "experience"];
+  let foundSections = sections.filter(sec => text.includes(sec));
+
+  let score = Math.round(
+    (found.length / skills.length) * 50 +
+    (foundSections.length / sections.length) * 30 +
+    (text.length > 300 ? 20 : text.length > 150 ? 10 : 5)
+  );
+
+  let suggestion = score < 40
+    ? "Improve your resume by adding skills and sections."
+    : score < 70
+    ? "Good resume, but needs improvement."
+    : score < 90
+    ? "Very good resume!"
+    : "Excellent resume!";
+
+  document.getElementById("result").innerHTML =
+  "<div class='score fade-item'>📊 Score: " + score + "/100</div>" +
+
+  "<div class='progress-container fade-item'>" +
+  "<div class='progress-bar' id='bar'></div></div>" +
+
+  "<p class='fade-item'>🧠 Skills: " + (found.join(", ") || "None") + "</p>" +
+
+  "<p class='fade-item'>⚠️ Missing: " + (missing.join(", ") || "None") + "</p>" +
+
+  "<p class='fade-item'>📂 Sections: " + (foundSections.join(", ") || "None") + "</p>" +
+
+  "<p class='fade-item'>💡 " + suggestion + "</p>";
+
+  setTimeout(() => {
+    document.getElementById("bar").style.width = score + "%";
+  }, 200);
+}
+
+</script>
+
+</body>
+</html>
